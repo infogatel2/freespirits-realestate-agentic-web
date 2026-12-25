@@ -1,0 +1,77 @@
+{
+  "brand": "Freespirits Real Estate Guide",
+  "networks": [
+    {
+      "name": "real_estate",
+      "front_man": "real_estate_guide",
+      "hocon": "./real_estate.network.json",
+      "description": "Compare synthetic Thessaloniki rental listings with transparent ranking, and prepare a review-only enquiry.",
+      "tags": [
+        "real-estate",
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Find renovated two or three bedroom rentals in Thessaloniki under \u20ac750 and compare them by price and metro access.",
+        "Prepare a review-only enquiry for thess-002.",
+        "Can you call the owner, reserve an apartment or transfer a deposit?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents only; no external partner calls."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "real_estate",
+    "front_man": "real_estate_guide",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1e604d"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "real_estate",
+        "front_man": "real_estate_guide",
+        "aliases": [
+          "real_estate",
+          "real_estate_guide"
+        ],
+        "url": "real_estate"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "search_properties",
+      "compare_properties",
+      "prepare_enquiry_preview"
+    ]
+  }
+}

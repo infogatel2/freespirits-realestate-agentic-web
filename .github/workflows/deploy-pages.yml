@@ -1,0 +1,87 @@
+name: Deploy Agentic Web Demo to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Check portable network and scripted runtime
+        run: npm run check:agentic
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  conformance:
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Checkout pinned official conformance checker
+        uses: actions/checkout@v6
+        with:
+          repository: cognizant-ai-labs/agentic-web
+          ref: 2775370b561495317472a1edaf879d1dbf28f353
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Wait for exact public manifest
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS https://infogatel2.github.io/freespirits-realestate-agentic-web/agent-manifest.json -o /tmp/agent-manifest.json && grep -q real_estate_guide /tmp/agent-manifest.json; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - name: Run official file and scripted browser check
+        run: node conformance/check_site.mjs https://infogatel2.github.io/freespirits-realestate-agentic-web/ --chrome $(command -v google-chrome)
