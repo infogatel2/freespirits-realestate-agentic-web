@@ -72,3 +72,7 @@ h2 { margin: 0 0 18px; font-size: 25px; }
 .small-button {font-size:12px;padding:6px 9px;margin-left:8px;}
 .enquiry-card .clear-preview {color:#dbe9eb;background:#1e604d;cursor:pointer;margin:8px 0 0}
 @media(max-width:620px){.search-form label {flex:1 1 100%;}.search-form input:not([type=checkbox]) {width:100%;}.assistant-panels{grid-template-columns:1fr!important}.primary-button{width:100%}}
+/* Keep the reference runtime controls readable against the dark site shell. */
+#agent-app.ns-composed-app {background:#f5f8fc;border:1px solid #c1cfdb;border-radius:14px;padding:12px;box-sizing:border-box;}
+#agent-app.ns-composed-app [data-ns-slot="chat"] {height:510px;}
+@media (max-width:620px) {#agent-app.ns-composed-app {padding:8px;}#agent-app.ns-composed-app [data-ns-slot="chat"] {height:500px;}}

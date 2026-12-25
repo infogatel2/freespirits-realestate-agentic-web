@@ -37,3 +37,6 @@ For a deployment, use **dist/**, not the source folder. The separate static site
 
 ## Next gate
 Confirm source and third-party rights, approve publication of a new isolated demo, verify exact public URL via official checker, capture screenshots and record Costas's narration, then prepare the Devpost draft for explicit submission approval.
+
+## Public update — December 25, 2026
+The isolated demo was published at https://infogatel2.github.io/freespirits-realestate-agentic-web/. On the initial public MVP (`d4d85e577cb928ee4e79266fe4f4b3784794e51f`), the unmodified organizer checker reported PASS at Stage 1, using the browser and public files. It explicitly skipped the optional real-model request because no API key was set; it did not reach the specialist agent in its scripted browser turns. The separate runtime tests did cover specialist delegation. A separate clean-browser manual test returned four synthetic rentals, ranked thess-002 first, and showed the disabled-send enquiry preview. The [run](https://github.com/infogatel2/freespirits-realestate-agentic-web/actions/runs/51828904217) records the checker output. Final Devpost submission remains pending.

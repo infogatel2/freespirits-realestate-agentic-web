@@ -4,7 +4,9 @@ A standalone, synthetic real-estate discovery demo for the Cognizant Open Agenti
 
 ## Demo
 
-Target deployment: https://infogatel2.github.io/freespirits-realestate-agentic-web/ (availability and conformance pending verification).
+Live demo: https://infogatel2.github.io/freespirits-realestate-agentic-web/
+
+The initial public MVP passed the organizer’s Stage 1 checker (files and scripted Chrome interaction), with its optional real-model request skipped because no key was provided. [GitHub Actions report](https://github.com/infogatel2/freespirits-realestate-agentic-web/actions/runs/51828904217).
 
 Try: **Find renovated two- or three-bedroom rentals in Thessaloniki under €750 and compare them by price and metro access.** Then ask to prepare a review-only enquiry for `thess-002`. A preview never sends a message or collects contact details.
 
