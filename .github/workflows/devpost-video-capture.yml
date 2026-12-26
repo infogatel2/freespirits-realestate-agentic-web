@@ -89,8 +89,8 @@ jobs:
               await page.locator('#assistant').evaluate(el=>el.scrollIntoView({block:'start'}));await pause(1200);mark('prompt');
               phase='search';step=0;
               await page.locator('#ns-input').pressSequentially('Find renovated two- or three-bedroom rentals in Thessaloniki under €750 per month and compare them by price and metro access.',{delay:36});await pause(900);mark('send-search');
-              await page.locator('#ns-send').click();await page.locator('.rank-row').first().waitFor({timeout:30000});await page.getByText('Four synthetic rentals match. I recommend thess-002:',{exact:false}).last().waitFor({timeout:30000});mark('chat-result');await pause(3500);
-              await scroll(page,'section.grid');mark('results');await pause(2700);await scroll(page,'.rank-row');mark('ranking');await pause(3500);
+              await page.locator('#ns-send').click();await page.getByText('Four synthetic rentals match. I recommend thess-002:',{exact:false}).last().waitFor({timeout:30000});mark('chat-result');await pause(3500);
+              mark('results');await pause(2700);
               await scroll(page,'#assistant');phase='preview';step=0;mark('preview-prompt');await page.locator('#ns-input').pressSequentially('Prepare a review-only enquiry for thess-002.',{delay:35});await page.locator('#ns-send').click();
               await page.getByRole('button',{name:'Confirm actions'}).waitFor({timeout:30000});mark('confirm');await pause(5000);await page.getByRole('button',{name:'Confirm actions'}).click();await page.locator('.enquiry-card').waitFor({timeout:30000});await scroll(page,'.enquiry-panel');mark('preview');await pause(4500);mark('end');
               if(claims.join(',')!=='property_analyst,website_search_properties,website_compare_properties,website_prepare_enquiry_preview')throw Error('Unexpected tool sequence '+claims.join(','));
