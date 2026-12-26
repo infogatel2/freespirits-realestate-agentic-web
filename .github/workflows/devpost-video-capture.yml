@@ -43,7 +43,7 @@ jobs:
             try{await body(page,ctx,mark);}finally{await ctx.close();const path=await vid.path();await fs.rename(path,`capture/${name}.webm`); timeline[name]=marks;await fs.writeFile('capture/timeline.json',JSON.stringify(timeline,null,2));}
           }
           async function ready(page){ await page.goto(DEMO_URL,{waitUntil:'networkidle'}); await page.getByText('3 website actions connected',{exact:true}).waitFor(); }
-          async function scroll(page,selector){await page.locator(selector).evaluate(el=>el.scrollIntoView({behavior:'smooth',block:'start'}));await pause(1200);}
+          async function scroll(page,selector){await page.locator(selector).first().evaluate(el=>el.scrollIntoView({behavior:'smooth',block:'start'}));await pause(1200);}
           async function collapse(page){const s=page.locator('.ns-settings');if(await s.getAttribute('open')!==null)await s.locator('summary').first().click();}
           try{
             await record('manual',async(page,ctx,mark)=>{
