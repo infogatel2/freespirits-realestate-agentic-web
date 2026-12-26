@@ -1,0 +1,109 @@
+name: Devpost private draft browser capture
+on:
+  push:
+    branches: [devpost-video-capture]
+    paths: ['.github/workflows/devpost-video-capture.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: cognizant-ai-labs/agentic-web
+          ref: 2775370b561495317472a1edaf879d1dbf28f353
+          path: reference
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Record actual public demo through Playwright
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund --save-exact playwright-core@1.56.1
+          npx playwright-core install ffmpeg
+          mkdir -p capture
+          cat > capture.mjs <<'JS'
+          import { chromium } from 'playwright-core';
+          import { ModelWire } from './reference/conformance/model_wire.mjs';
+          import fs from 'node:fs/promises';
+          const URL='https://infogatel2.github.io/freespirits-realestate-agentic-web/';
+          const HOST=new URL(URL).hostname;
+          const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
+          const timeline={};
+          const pause=ms=>new Promise(r=>setTimeout(r,ms));
+          async function record(name,body){
+            const ctx=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1,recordVideo:{dir:'capture',size:{width:1280,height:800}}});
+            const start=Date.now(); const page=await ctx.newPage();
+            const marks={}; const mark=k=>marks[k]=(Date.now()-start)/1000;
+            const vid=page.video();
+            try{await body(page,ctx,mark);}finally{await ctx.close();const path=await vid.path();await fs.rename(path,`capture/${name}.webm`); timeline[name]=marks;await fs.writeFile('capture/timeline.json',JSON.stringify(timeline,null,2));}
+          }
+          async function ready(page){ await page.goto(URL,{waitUntil:'networkidle'}); await page.getByText('3 website actions connected',{exact:true}).waitFor(); }
+          async function scroll(page,selector){await page.locator(selector).evaluate(el=>el.scrollIntoView({behavior:'smooth',block:'start'}));await pause(1200);}
+          async function collapse(page){const s=page.locator('.ns-settings');if(await s.getAttribute('open')!==null)await s.locator('summary').first().click();}
+          try{
+            await record('manual',async(page,ctx,mark)=>{
+              await ready(page);await collapse(page);await page.evaluate(()=>window.scrollTo(0,0));mark('opening');await pause(3500);
+              await scroll(page,'.local-demo');mark('search');await pause(1200);
+              await page.getByRole('button',{name:'Search & compare'}).click();await page.locator('#property-thess-002').waitFor();await scroll(page,'section.grid');mark('results');await pause(3500);
+              await scroll(page,'.rank-row');mark('ranking');await pause(4500);
+              await page.locator('#property-thess-002').getByRole('button',{name:'Preview enquiry'}).click();await scroll(page,'.enquiry-panel');mark('preview');await pause(4500);mark('end');
+              await page.screenshot({path:'capture/manual-preview.png'});
+            });
+            await record('agent-scripted',async(page,ctx,mark)=>{
+              // Reference-runtime integration test: intercept all non-site requests. The
+              // deliberately scripted replies are NOT live model inference. No provider key.
+              const model='alibaba/qwen3.8-flash';let seq=0,phase='setup',step=0;
+              const phases={search:[
+                {kind:'tool',call:{name:'property_analyst',args:{request:'Find renovated rentals under €750 in Thessaloniki with two or three bedrooms; compare by price and metro access.'}}},
+                {kind:'tool',call:{name:'website_search_properties',args:{transactionType:'rent',location:'Thessaloniki',maxPrice:750,minBedrooms:2,renovated:true}}},
+                {kind:'tool',call:{name:'website_compare_properties',args:{propertyIds:['thess-001','thess-002','thess-003','thess-004'],priorities:['price','metro_access']}}},
+                {kind:'text',text:'Four synthetic rentals match. thess-002 in Voulgari ranks first, €690/month, strongest for metro access; thess-003 is cheaper at €640.'},
+                {kind:'text',text:'Four synthetic rentals match. I recommend thess-002: a modern two-bedroom apartment near the metro at €690/month. The ranking is based on price and metro access; thess-003 is cheaper at €640.'}],
+                preview:[{kind:'tool',call:{name:'website_prepare_enquiry_preview',args:{propertyId:'thess-002'}}},{kind:'text',text:'Your review-only enquiry preview for thess-002 is ready. Nothing has been sent.'}]};
+              const claims=[];
+              await ctx.route('**/*',async route=>{
+                const req=route.request(),u=new URL(req.url());if(u.hostname===HOST){return route.continue();}
+                if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'}});
+                if(!u.hostname.endsWith('otari.ai'))return route.abort();
+                const rec={method:req.method(),url:req.url(),headers:req.headers(),body:req.postData()||''};
+                const kind=ModelWire.localKind(rec);if(kind)return route.fulfill(ModelWire.localAnswer(kind,{origin:new URL(URL).origin,model,models:[model]}));
+                const detect=ModelWire.detect(rec);if(!detect)return route.fulfill({status:400,contentType:'application/json',body:'{}'});
+                const conv=ModelWire.read(rec,detect.format);const reqBody=JSON.parse(rec.body);const names=(reqBody.tools||[]).map(t=>t.function?.name||t.name);
+                let reply={kind:'text',text:'Ready.'};
+                if(phase!=='setup'){
+                  reply=phases[phase][step++];if(!reply)throw Error('Script exhausted '+phase+' '+step);
+                  if(reply.kind==='tool'){ if(!names.includes(reply.call.name))throw Error('Expected tool '+reply.call.name+' offered '+names.join(','));reply.call.id='call_capture_'+String(++seq).padStart(3,'0');claims.push(reply.call.name);}
+                  await pause(900);
+                }
+                return route.fulfill(ModelWire.write(detect.format,conv,reply,{seq:++seq,origin:new URL(URL).origin,url:req.url()}));
+              });
+              await ready(page);
+              await page.locator('#ns-key').fill('scripted-test-placeholder-not-a-credential');
+              await Promise.all([page.waitForNavigation({waitUntil:'networkidle',timeout:45000}),page.locator('#ns-apply').click()]);
+              await page.getByText('3 website actions connected',{exact:true}).waitFor();await collapse(page);
+              await page.locator('#assistant').evaluate(el=>el.scrollIntoView({block:'start'}));await pause(1200);mark('prompt');
+              phase='search';step=0;
+              await page.locator('#ns-input').pressSequentially('Find renovated two- or three-bedroom rentals in Thessaloniki under €750 per month and compare them by price and metro access.',{delay:36});await pause(900);mark('send-search');
+              await page.locator('#ns-send').click();await page.locator('.rank-row').first().waitFor({timeout:30000});await page.getByText('Four synthetic rentals match. I recommend thess-002:',{exact:false}).last().waitFor({timeout:30000});mark('chat-result');await pause(3500);
+              await scroll(page,'section.grid');mark('results');await pause(2700);await scroll(page,'.rank-row');mark('ranking');await pause(3500);
+              await scroll(page,'#assistant');phase='preview';step=0;mark('preview-prompt');await page.locator('#ns-input').pressSequentially('Prepare a review-only enquiry for thess-002.',{delay:35});await page.locator('#ns-send').click();
+              await page.getByRole('button',{name:'Confirm actions'}).waitFor({timeout:30000});mark('confirm');await pause(5000);await page.getByRole('button',{name:'Confirm actions'}).click();await page.locator('.enquiry-card').waitFor({timeout:30000});await scroll(page,'.enquiry-panel');mark('preview');await pause(4500);mark('end');
+              if(claims.join(',')!=='property_analyst,website_search_properties,website_compare_properties,website_prepare_enquiry_preview')throw Error('Unexpected tool sequence '+claims.join(','));
+              await fs.writeFile('capture/verified-actions.json',JSON.stringify({kind:'scripted model test, actual published browser runtime and website actions',claims},null,2));
+            });
+          }catch(error){console.error(error);await fs.writeFile('capture/capture-error.txt',String(error.stack||error));process.exitCode=1;}
+          finally{await browser.close();}
+          JS
+          node capture.mjs
+      - name: Save actual captured footage and timeline
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devpost-video-browser-capture
+          path: capture/
+          if-no-files-found: warn
